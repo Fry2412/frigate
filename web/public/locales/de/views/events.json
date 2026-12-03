@@ -22,7 +22,16 @@
     "aria": "Wähle Ereignisse aus"
   },
   "documentTitle": "Überprüfung - Frigate",
+  "multicam": {
+    "selectCameras": "Kameras für die Mehrkamera-Wiedergabe wählen",
+    "toggleCamera": "Kamera {{camera}} umschalten",
+    "selectedCount_one": "{{count}} ausgewählte Kamera",
+    "selectedCount_other": "{{count}} ausgewählte Kameras",
+    "makePrimary": "{{camera}} als Hauptkamera verwenden"
+  },
   "recordings": {
+    "invalidSharedLink": "Der Link zur Aufnahme enthält keinen gültigen Zeitpunkt.",
+    "invalidSharedCamera": "Die Kamera ist unbekannt oder du hast keinen Zugriff darauf.",
     "documentTitle": "Aufnahmen - Frigate"
   },
   "calendarFilter": {

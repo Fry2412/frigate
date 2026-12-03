@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useOverlayState } from "@/hooks/use-overlay-state";
 import { usePersistence } from "@/hooks/use-persistence";
+import { useUserPersistence } from "@/hooks/use-user-persistence";
 import { useResizeObserver } from "@/hooks/resize-observer";
 import { DEFAULT_DRAWER_FEATURES, ExportMode } from "@/types/filter";
 import { FrigateConfig } from "@/types/frigateConfig";
@@ -51,7 +52,7 @@ import {
   isTablet,
 } from "react-device-detect";
 import { IoMdArrowRoundBack } from "react-icons/io";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import useSWR from "swr";
 import { TimeRange, TimelineType } from "@/types/timeline";
@@ -91,6 +92,10 @@ import {
   GenAISummaryDialog,
   GenAISummaryChip,
 } from "@/components/overlay/chip/GenAISummaryChip";
+import ShareTimestampDialog from "@/components/overlay/ShareTimestampDialog";
+import { shareOrCopy } from "@/utils/browserUtil";
+import { createRecordingReviewUrl } from "@/utils/recordingReviewUrl";
+import { resolveMulticamPlaybackQuality } from "@/utils/recordingQuality";
 
 const DATA_REFRESH_TIME = 600000; // 10 minutes
 
@@ -105,6 +110,7 @@ type RecordingViewProps = {
   filter?: ReviewFilter;
   updateFilter: (newFilter: ReviewFilter) => void;
   refreshData?: () => void;
+  fromSharedLink?: boolean;
 };
 export function RecordingView({
   startCamera,
@@ -117,10 +123,12 @@ export function RecordingView({
   filter,
   updateFilter,
   refreshData,
+  fromSharedLink,
 }: RecordingViewProps) {
-  const { t } = useTranslation(["views/events"]);
+  const { t } = useTranslation(["views/events", "components/dialog"]);
   const { data: config } = useSWR<FrigateConfig>("config");
   const navigate = useNavigate();
+  const location = useLocation();
   const contentRef = useRef<HTMLDivElement | null>(null);
 
   // recordings summary
@@ -186,9 +194,19 @@ export function RecordingView({
     false,
   );
 
-  const [timelineType, setTimelineType] = useOverlayState<TimelineType>(
+  const [savedTimelineType, setSavedTimelineType] =
+    useUserPersistence<TimelineType>("recordingTimelineType");
+  const [timelineType, setOverlayTimelineType] = useOverlayState<TimelineType>(
     "timelineType",
-    recording?.timelineType ?? "timeline",
+    recording?.timelineType ?? savedTimelineType ?? "timeline",
+  );
+
+  const setTimelineType = useCallback(
+    (value: TimelineType, replace?: boolean) => {
+      setOverlayTimelineType(value, replace);
+      setSavedTimelineType(value);
+    },
+    [setOverlayTimelineType, setSavedTimelineType],
   );
 
   const chunkedTimeRange = useMemo(
@@ -236,6 +254,16 @@ export function RecordingView({
 
   const [debugReplayMode, setDebugReplayMode] = useState<ExportMode>("none");
   const [debugReplayRange, setDebugReplayRange] = useState<TimeRange>();
+  const [shareTimestampOpen, setShareTimestampOpen] = useState(false);
+  const [shareTimestampAtOpen, setShareTimestampAtOpen] = useState(
+    Math.floor(startTime),
+  );
+  const [shareTimestampOption, setShareTimestampOption] = useState<
+    "current" | "custom"
+  >("current");
+  const [customShareTimestamp, setCustomShareTimestamp] = useState(
+    Math.floor(startTime),
+  );
 
   // move to next clip
 
@@ -445,6 +473,34 @@ export function RecordingView({
     [currentTimeRange, updateSelectedSegment],
   );
 
+  const onShareReviewLink = useCallback(
+    (timestamp: number) => {
+      const reviewUrl = createRecordingReviewUrl(location.pathname, {
+        camera: mainCamera,
+        timestamp: Math.floor(timestamp),
+      });
+
+      shareOrCopy(
+        reviewUrl,
+        t("recording.shareTimestamp.shareTitle", {
+          ns: "components/dialog",
+          camera: mainCamera,
+        }),
+      );
+    },
+    [location.pathname, mainCamera, t],
+  );
+
+  const handleBack = useCallback(() => {
+    // if we came from a direct share link, there is no history to go back to, so navigate to the homepage instead
+    if (fromSharedLink) {
+      navigate("/");
+      return;
+    }
+
+    navigate(-1);
+  }, [navigate, fromSharedLink]);
+
   useEffect(() => {
     if (!scrubbing) {
       if (Math.abs(currentTime - playerTime) > 10) {
@@ -522,6 +578,18 @@ export function RecordingView({
         : quality,
     [config, mainCamera, quality],
   );
+
+  const qualityCameras = isMulticam ? multicamCameras : [mainCamera];
+  const showQualitySelector = qualityCameras.some((camera) => {
+    const record = config?.cameras[camera]?.record;
+    return record?.enabled && record.sub.enabled;
+  });
+  // The selector applies to the whole grid, but codec and auto-quality
+  // feedback for one camera must not be presented as a grid-wide status.
+  const qualityStreams = isMulticam ? undefined : coverage?.streams;
+  const showAutoLow =
+    !isMulticam && (quality ?? "auto") === "auto" && autoQualityLow.low;
+  const showMainUnsupported = !isMulticam && mainCodecUnsupported;
 
   // a quality change swaps the playlist source, so anchor playback start
   // the same way camera switching does to resume in place
@@ -822,7 +890,7 @@ export function RecordingView({
               className="flex items-center gap-2.5 rounded-lg"
               aria-label={t("label.back", { ns: "common" })}
               size="sm"
-              onClick={() => navigate(-1)}
+              onClick={handleBack}
             >
               <IoMdArrowRoundBack className="size-5 text-secondary-foreground" />
               {isDesktop && (
@@ -959,7 +1027,27 @@ export function RecordingView({
               />
             )}
             {isDesktop && (
+              <ShareTimestampDialog
+                currentTime={shareTimestampAtOpen}
+                open={shareTimestampOpen}
+                onOpenChange={setShareTimestampOpen}
+                selectedOption={shareTimestampOption}
+                setSelectedOption={setShareTimestampOption}
+                customTimestamp={customShareTimestamp}
+                setCustomTimestamp={setCustomShareTimestamp}
+                onShareTimestamp={onShareReviewLink}
+              />
+            )}
+            {isDesktop && (
               <ActionsDropdown
+                onShareTimestampClick={() => {
+                  const initialTimestamp = Math.floor(currentTime);
+
+                  setShareTimestampAtOpen(initialTimestamp);
+                  setShareTimestampOption("current");
+                  setCustomShareTimestamp(initialTimestamp);
+                  setShareTimestampOpen(true);
+                }}
                 onDebugReplayClick={() => {
                   const now = new Date(timeRange.before * 1000);
                   now.setHours(now.getHours() - 1);
@@ -980,18 +1068,16 @@ export function RecordingView({
                 }}
               />
             )}
-            {!isMobileOnly &&
-              config?.cameras[mainCamera]?.record.enabled &&
-              config?.cameras[mainCamera]?.record.sub.enabled && (
-                <QualitySelector
-                  quality={quality ?? "auto"}
-                  onSetQuality={onSetQuality}
-                  streams={coverage?.streams}
-                  autoLow={(quality ?? "auto") === "auto" && autoQualityLow.low}
-                  autoLowReason={autoQualityLow.reason}
-                  mainUnsupported={mainCodecUnsupported}
-                />
-              )}
+            {!isMobileOnly && showQualitySelector && (
+              <QualitySelector
+                quality={quality ?? "auto"}
+                onSetQuality={onSetQuality}
+                streams={qualityStreams}
+                autoLow={showAutoLow}
+                autoLowReason={autoQualityLow.reason}
+                mainUnsupported={showMainUnsupported}
+              />
+            )}
             {isDesktop ? (
               <ToggleGroup
                 className="*:rounded-md *:px-3 *:py-4"
@@ -1034,20 +1120,16 @@ export function RecordingView({
               // tablets keep the header selector, so only phones get
               // quality in the drawer
               features={
-                isMobileOnly &&
-                config?.cameras[mainCamera]?.record.enabled &&
-                config?.cameras[mainCamera]?.record.sub.enabled
-                  ? [...DEFAULT_DRAWER_FEATURES, "quality"]
-                  : DEFAULT_DRAWER_FEATURES
+                isMobileOnly && showQualitySelector
+                  ? [...DEFAULT_DRAWER_FEATURES, "share-timestamp", "quality"]
+                  : [...DEFAULT_DRAWER_FEATURES, "share-timestamp"]
               }
               quality={quality ?? "auto"}
               onSetQuality={onSetQuality}
-              qualityStreams={coverage?.streams}
-              qualityAutoLow={
-                (quality ?? "auto") === "auto" && autoQualityLow.low
-              }
+              qualityStreams={qualityStreams}
+              qualityAutoLow={showAutoLow}
               qualityAutoLowReason={autoQualityLow.reason}
-              qualityMainUnsupported={mainCodecUnsupported}
+              qualityMainUnsupported={showMainUnsupported}
               camera={mainCamera}
               filter={filter}
               currentTime={currentTime}
@@ -1068,6 +1150,7 @@ export function RecordingView({
                   mainControllerRef.current?.pause();
                 }
               }}
+              onShareTimestamp={onShareReviewLink}
               onUpdateFilter={updateFilter}
               setRange={setExportRange}
               setMode={setExportMode}
@@ -1263,6 +1346,10 @@ export function RecordingView({
                       <DynamicVideoPlayer
                         className="size-full"
                         camera={camera}
+                        quality={resolveMulticamPlaybackQuality(
+                          quality,
+                          config?.cameras[camera]?.record.sub.enabled,
+                        )}
                         timeRange={currentTimeRange}
                         cameraPreviews={allPreviews ?? []}
                         startTimestamp={playbackStart}

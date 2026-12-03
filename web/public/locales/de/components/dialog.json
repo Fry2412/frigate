@@ -110,6 +110,14 @@
     }
   },
   "recording": {
+    "shareTimestamp": {
+      "label": "Zeitpunkt teilen",
+      "title": "Zeitpunkt teilen",
+      "description": "Teile einen Link zur aktuellen Wiedergabeposition oder wähle einen anderen Zeitpunkt. Der Link funktioniert nur für Personen, die Zugriff auf Frigate und diese Kamera haben.",
+      "custom": "Anderer Zeitpunkt",
+      "button": "Link zum Zeitpunkt teilen",
+      "shareTitle": "Frigate-Aufnahme: {{camera}}"
+    },
     "confirmDelete": {
       "title": "Bestätige Löschung",
       "desc": {

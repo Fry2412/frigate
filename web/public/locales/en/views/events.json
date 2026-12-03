@@ -45,8 +45,17 @@
     "clickToSeek": "Click to seek to this time"
   },
   "documentTitle": "Review - Frigate",
+  "multicam": {
+    "selectCameras": "Select cameras for multi-camera playback",
+    "toggleCamera": "Toggle camera {{camera}}",
+    "selectedCount_one": "{{count}} selected camera",
+    "selectedCount_other": "{{count}} selected cameras",
+    "makePrimary": "Use {{camera}} as the primary camera"
+  },
   "recordings": {
-    "documentTitle": "Recordings - Frigate"
+    "documentTitle": "Recordings - Frigate",
+    "invalidSharedLink": "Unable to open timestamped recording link due to parsing error.",
+    "invalidSharedCamera": "Unable to open timestamped recording link due to an unknown or unauthorized camera."
   },
   "calendarFilter": {
     "last24Hours": "Last 24 Hours"

@@ -17,6 +17,7 @@ const DRAWER_FEATURES = [
   "filter",
   "debug-replay",
   "quality",
+  "share-timestamp",
 ] as const;
 export type DrawerFeatures = (typeof DRAWER_FEATURES)[number];
 export const DEFAULT_DRAWER_FEATURES: DrawerFeatures[] = [

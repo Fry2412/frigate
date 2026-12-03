@@ -23,6 +23,7 @@ from frigate.ffmpeg_presets import (
 )
 from frigate.models import Previews
 from frigate.util.image import copy_yuv_to_position, get_blank_yuv_frame, get_yuv_crop
+from frigate.util.preview_file import is_camera_preview_frame
 
 logger = logging.getLogger(__name__)
 
@@ -78,8 +79,7 @@ def get_most_recent_preview_frame(
         preview_files = [
             f
             for f in os.listdir(PREVIEW_CACHE_DIR)
-            if f.startswith(f"preview_{camera}-")
-            and f.endswith(f".{PREVIEW_FRAME_TYPE}")
+            if is_camera_preview_frame(f, camera)
         ]
 
         if not preview_files:
@@ -302,15 +302,11 @@ class PreviewRecorder:
             .timestamp()
         )
 
-        file_start = f"preview_{config.name}-"
         current_frame_times: list[float] = []
         previous_frame_times: dict[int, list[float]] = {}
 
         for file in os.listdir(os.path.join(CACHE_DIR, FOLDER_PREVIEW_FRAMES)):
-            if not file.startswith(file_start):
-                continue
-
-            if not file.endswith(f".{PREVIEW_FRAME_TYPE}"):
+            if not is_camera_preview_frame(file, config.name):
                 continue
 
             try:

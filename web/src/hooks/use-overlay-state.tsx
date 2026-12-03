@@ -218,7 +218,14 @@ export function useSearchEffect(
       return;
     }
 
-    const decoded = decodeURIComponent(currentParam);
+    // URLSearchParams has already decoded the parameter once. Support
+    // legacy double-encoded links without allowing a stray "%" to crash Review.
+    let decoded = currentParam;
+    try {
+      decoded = decodeURIComponent(currentParam);
+    } catch {
+      // Let the consumer validate the original value.
+    }
     const shouldRemove = callback(decoded);
 
     if (shouldRemove) {

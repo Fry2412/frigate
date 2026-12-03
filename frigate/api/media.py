@@ -54,6 +54,7 @@ from frigate.util.file import (
     load_event_snapshot_image,
 )
 from frigate.util.image import get_image_from_recording, get_image_quality_params
+from frigate.util.preview_file import is_camera_preview_frame
 from frigate.util.recording_coverage import (
     build_spans,
     null_audio_glitches,
@@ -1492,7 +1493,7 @@ def preview_gif(
         selected_previews = []
 
         for file in sorted(os.listdir(preview_dir)):
-            if not file.startswith(file_start):
+            if not is_camera_preview_frame(file, camera_name):
                 continue
 
             if file < start_file:
@@ -1674,7 +1675,7 @@ def preview_mp4(
         selected_previews = []
 
         for file in sorted(os.listdir(preview_dir)):
-            if not file.startswith(file_start):
+            if not is_camera_preview_frame(file, camera_name):
                 continue
 
             if file < start_file:
